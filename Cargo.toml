@@ -1,0 +1,40 @@
+[workspace]
+members = [".", "gui"]
+default-members = ["."]
+resolver = "2"
+
+[package]
+name = "dedbot"
+version = "0.4.0"
+edition = "2021"
+authors = ["DEDBOT Development"]
+description = "A small bitboard chess engine with a built-in native GUI"
+license = "MIT"
+
+[lib]
+name = "dedbot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dedbot"
+path = "src/main.rs"
+
+[features]
+default = []
+# Build / link the NASM helpers in asm/. Off by default so the engine always
+# builds with a pure-Rust toolchain. Enable with: cargo build --features asm
+asm = []
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.bench]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[[bench]]
+name = "perft"
+harness = false

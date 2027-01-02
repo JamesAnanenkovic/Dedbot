@@ -116,6 +116,7 @@ fn play(app: &mut DedbotApp, uci: &str, now: f32) {
 #[ignore]
 fn snapshots() {
     let mut r = Renderer::default();
+    crate::fonts::install(&r.ctx);
 
     let mut app = DedbotApp::fresh_with_dialogue();
     app.screen = Screen::Welcome;

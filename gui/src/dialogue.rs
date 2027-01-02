@@ -339,6 +339,7 @@ impl DialogueManager {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("DEATH")
+                    .family(crate::fonts::death())
                     .strong()
                     .size(12.0)
                     .color(DEDBOT_GOLD),
@@ -587,12 +588,12 @@ fn draw_dedbot_line(ui: &mut egui::Ui, line: &DisplayLine, now: f32) {
     job.wrap.max_rows = 2;
 
     let normal = TextFormat {
-        font_id: FontId::monospace(14.0),
+        font_id: FontId::new(19.0, crate::fonts::death()),
         color: DEDBOT_INK,
         ..Default::default()
     };
     let accent_format = TextFormat {
-        font_id: FontId::monospace(14.0),
+        font_id: FontId::new(19.0, crate::fonts::death()),
         color: PUNISH_RED,
         ..Default::default()
     };

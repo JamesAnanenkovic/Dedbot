@@ -12,6 +12,7 @@ use crate::board::fen::parse_fen;
 use crate::board::move_to_uci;
 use crate::board::position::Position;
 use crate::engine::search::{Searcher, MATE, MAX_PLY};
+use crate::engine::transposition::DEFAULT_HASH_MB;
 use crate::personality::{self, Event};
 
 static OUT_LOCK: Mutex<()> = Mutex::new(());
@@ -30,6 +31,7 @@ struct UciState {
     reclaimed: Option<Receiver<Searcher>>,
     bum_mode: bool,
     personality: bool,
+    hash_mb: usize,
 }
 
 impl UciState {
@@ -42,6 +44,7 @@ impl UciState {
             reclaimed: None,
             bum_mode: false,
             personality: true,
+            hash_mb: DEFAULT_HASH_MB,
         }
     }
 
@@ -131,7 +134,15 @@ impl UciState {
         let value = value_parts.join(" ");
         let enabled = value.eq_ignore_ascii_case("true") || value == "1";
 
-        if name.eq_ignore_ascii_case("BumMode") {
+        if name.eq_ignore_ascii_case("Hash") {
+            if let Ok(mb) = value.parse::<usize>() {
+                self.stop_search();
+                self.hash_mb = mb.clamp(1, 4096);
+                self.spare_searcher = None;
+            }
+        } else if name.eq_ignore_ascii_case("Threads") {
+            // Single-threaded; accepted so that match runners can set it.
+        } else if name.eq_ignore_ascii_case("BumMode") {
             self.bum_mode = enabled;
         } else if name.eq_ignore_ascii_case("Personality") {
             self.personality = enabled;
@@ -151,7 +162,13 @@ impl UciState {
         let bum_mode = self.bum_mode;
         let personality_on = self.personality;
 
-        let mut searcher = self.spare_searcher.take().unwrap_or_default();
+        let mut searcher = self.spare_searcher.take().unwrap_or_else(|| {
+            let mut searcher = Searcher::new();
+            if self.hash_mb != DEFAULT_HASH_MB {
+                searcher.tt.resize(self.hash_mb);
+            }
+            searcher
+        });
         searcher.stop = stop;
         searcher.bum_mode = bum_mode;
 
@@ -207,6 +224,8 @@ impl UciState {
     fn uci(&self) {
         out("id name DEDBOT".to_string());
         out("id author DEDBOT Development".to_string());
+        out(format!("option name Hash type spin default {DEFAULT_HASH_MB} min 1 max 4096"));
+        out("option name Threads type spin default 1 min 1 max 1".to_string());
         out("option name BumMode type check default false".to_string());
         out("option name Personality type check default true".to_string());
         out("uciok".to_string());

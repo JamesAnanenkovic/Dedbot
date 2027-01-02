@@ -103,14 +103,103 @@ fn sliding_attacks(sq: u8, occ: Bitboard, dirs: &[(i32, i32); 4]) -> Bitboard {
     attacks
 }
 
+/// Magic bitboards: the relevant blockers of a slider are hashed by a
+/// multiplication into a per-square slice of one shared table.
+struct Magic {
+    mask: Bitboard,
+    factor: u64,
+    shift: u32,
+    offset: usize,
+}
+
+impl Magic {
+    #[inline]
+    fn index(&self, occ: Bitboard) -> usize {
+        self.offset + ((occ & self.mask).wrapping_mul(self.factor) >> self.shift) as usize
+    }
+}
+
+struct Sliders {
+    bishop: [Magic; 64],
+    rook: [Magic; 64],
+    table: Vec<Bitboard>,
+}
+
+static SLIDERS: OnceLock<Sliders> = OnceLock::new();
+
+/// Find a collision-free factor for every square (takes a few milliseconds).
+fn build_magics(dirs: &[(i32, i32); 4], table: &mut Vec<Bitboard>, seed: &mut u64) -> [Magic; 64] {
+    let mut random = move || {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 7;
+        *seed ^= *seed << 17;
+        *seed
+    };
+    std::array::from_fn(|sq| {
+        const EDGE_FILES: Bitboard = super::FILE_A | super::FILE_H;
+        const EDGE_RANKS: Bitboard = 0xFF00_0000_0000_00FF;
+        let file = super::FILE_A << (sq & 7);
+        let rank = 0xFFu64 << (sq & 56);
+        let edges = (EDGE_FILES & !file) | (EDGE_RANKS & !rank);
+        let mask = sliding_attacks(sq as u8, 0, dirs) & !edges;
+        let bits = mask.count_ones();
+
+        let mut subsets = Vec::with_capacity(1 << bits);
+        let mut subset = 0u64;
+        loop {
+            subsets.push((subset, sliding_attacks(sq as u8, subset, dirs)));
+            subset = subset.wrapping_sub(mask) & mask;
+            if subset == 0 {
+                break;
+            }
+        }
+
+        let offset = table.len();
+        table.resize(offset + (1 << bits), 0);
+        loop {
+            let magic = Magic {
+                mask,
+                factor: random() & random() & random(),
+                shift: 64 - bits,
+                offset,
+            };
+            table[offset..].fill(0);
+            // Slider attacks are never empty, so 0 marks a free slot.
+            let fits = subsets.iter().all(|&(occ, attacks)| {
+                let slot = &mut table[magic.index(occ)];
+                if *slot == 0 {
+                    *slot = attacks;
+                }
+                *slot == attacks
+            });
+            if fits {
+                return magic;
+            }
+        }
+    })
+}
+
+#[inline]
+fn sliders() -> &'static Sliders {
+    SLIDERS.get_or_init(|| {
+        let mut table = Vec::new();
+        let mut seed = 0x2545_F491_4F6C_DD1D;
+        let bishop = build_magics(&BISHOP_DIRS, &mut table, &mut seed);
+        let rook = build_magics(&ROOK_DIRS, &mut table, &mut seed);
+        Sliders { bishop, rook, table }
+    })
+}
+
 #[inline]
 pub fn bishop_attacks(sq: u8, occ: Bitboard) -> Bitboard {
-    sliding_attacks(sq, occ, &BISHOP_DIRS)
+    let s = sliders();
+    s.table[s.bishop[sq as usize].index(occ)]
 }
 
 #[inline]
 pub fn rook_attacks(sq: u8, occ: Bitboard) -> Bitboard {
-    sliding_attacks(sq, occ, &ROOK_DIRS)
+    let s = sliders();
+    s.table[s.rook[sq as usize].index(occ)]
 }
 
 #[inline]

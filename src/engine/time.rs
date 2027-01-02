@@ -14,6 +14,7 @@ pub struct SearchLimits {
     pub binc: Option<u64>,
     pub movestogo: Option<u64>,
     pub infinite: bool,
+    pub nodes: Option<u64>,
 }
 
 impl SearchLimits {
@@ -26,7 +27,7 @@ impl SearchLimits {
         if self.infinite {
             return 64;
         }
-        if self.movetime.is_some() || self.wtime.is_some() || self.btime.is_some() {
+        if self.movetime.is_some() || self.nodes.is_some() || self.wtime.is_some() || self.btime.is_some() {
             return 64;
         }
         6
@@ -49,18 +50,23 @@ impl SearchLimits {
 
         let time = time?;
 
-        let inc = match side {
-            Color::White => self.winc.unwrap_or(0),
-            Color::Black => self.binc.unwrap_or(0),
-        };
-
-        let moves_to_go = self.movestogo.unwrap_or(30).max(1);
-        let mut budget = time / moves_to_go + (inc * 3) / 4;
-
-        let reserve = (time / 20).max(10);
+        // Hard limit: never exceeded, whatever the search is doing.
+        let soft = self.soft_budget(side)?;
+        let reserve = (time / 20).max(30);
         let cap = time.saturating_sub(reserve).max(1);
-        budget = budget.clamp(1, cap);
+        Some(now + Duration::from_millis((soft * 3).clamp(1, cap)))
+    }
 
-        Some(now + Duration::from_millis(budget))
+    /// The time a move should normally take; no new iteration starts beyond it.
+    pub fn soft_budget(&self, side: Color) -> Option<u64> {
+        if self.infinite || self.movetime.is_some() {
+            return None;
+        }
+        let (time, inc) = match side {
+            Color::White => (self.wtime?, self.winc.unwrap_or(0)),
+            Color::Black => (self.btime?, self.binc.unwrap_or(0)),
+        };
+        let moves_to_go = self.movestogo.unwrap_or(22).max(1);
+        Some((time / moves_to_go + (inc * 3) / 4).clamp(1, (time * 2 / 3).max(1)))
     }
 }

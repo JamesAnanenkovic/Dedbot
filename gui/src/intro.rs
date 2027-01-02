@@ -439,17 +439,21 @@ fn paint_dialogue(painter: &egui::Painter, rect: Rect, top: f32, cue: IntroCue, 
         Speaker::Knight => ("KNIGHT", Color32::from_rgb(214, 196, 150), rect.left() + rect.width() * 0.07, Align2::LEFT_TOP),
         Speaker::Death => ("DEATH", Color32::from_rgb(196, 84, 90), rect.right() - rect.width() * 0.07, Align2::RIGHT_TOP),
     };
+    let family = match cue.speaker {
+        Speaker::Knight => crate::fonts::knight(),
+        Speaker::Death => crate::fonts::death(),
+    };
     let size = (rect.width() * 0.024).clamp(20.0, 30.0);
-    painter.text(Pos2::new(x, top + 16.0), align, name, FontId::proportional(15.0), accent.gamma_multiply(alpha));
+    painter.text(Pos2::new(x, top + 16.0), align, name, FontId::new(17.0, family.clone()), accent.gamma_multiply(alpha));
     // Lay out the whole line once so that right-aligned text does not slide.
     let ink = Color32::from_rgb(240, 236, 226).gamma_multiply(alpha);
-    let width = painter.layout_no_wrap(cue.text.to_owned(), FontId::proportional(size), ink).size().x;
+    let width = painter.layout_no_wrap(cue.text.to_owned(), FontId::new(size, family.clone()), ink).size().x;
     let wrap = rect.width() * 0.86;
     let left = match cue.speaker {
         Speaker::Knight => x,
         Speaker::Death => x - width.min(wrap),
     };
-    let galley = painter.layout(shown, FontId::proportional(size), ink, wrap);
+    let galley = painter.layout(shown, FontId::new(size, family), ink, wrap);
     painter.galley(Pos2::new(left, top + 40.0), galley, ink);
 }
 

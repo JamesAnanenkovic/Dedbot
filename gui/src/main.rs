@@ -9,6 +9,7 @@ mod dialogue;
 mod dialogue_data;
 mod effects;
 mod finale;
+mod fonts;
 mod intro;
 mod knight;
 mod material;
@@ -109,6 +110,7 @@ struct DedbotApp {
 impl DedbotApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
+        fonts::install(&cc.egui_ctx);
         let now = cc.egui_ctx.input(|input| input.time) as f32;
         DedbotApp::with_config(GuiConfig::load(), now)
     }
@@ -844,7 +846,7 @@ impl DedbotApp {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.heading(egui::RichText::new("THE SEVENTH GAME").size(24.0).strong().color(ACCENT));
+                        ui.heading(egui::RichText::new("THE SEVENTH GAME").size(21.0).strong().color(ACCENT));
                         ui.label(egui::RichText::new("Play a while with Death.").small().color(MUTED));
 
                         ui.add_space(12.0);

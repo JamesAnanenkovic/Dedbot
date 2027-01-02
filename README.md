@@ -44,7 +44,13 @@ DEDBOT v0.2.0 is a strength-focused pass over the v0.1.0 baseline:
   remains dependency-free; GUI dependencies are isolated to the `dedbot-gui`
   workspace member.
 
-No opening book, no neural network, no endgame tablebases, no 3141 Elo claim.
+Since then the evaluation has been replaced by a small neural network trained on
+the engine's own games (`src/engine/net.nnue`, trainer in `tools/nnue/`), and
+the search has been rewritten. Rough current estimate: 2930 against
+strength-limited Stockfish 19 at 8s+0.08s (300 games). The handcrafted
+evaluation and rating details below describe older versions.
+
+No opening book, no endgame tablebases, no 3141 Elo claim.
 
 ## Build
 

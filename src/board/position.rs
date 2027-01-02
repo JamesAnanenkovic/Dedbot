@@ -47,6 +47,8 @@ pub struct Position {
     pub halfmove: u32,
     pub fullmove: u32,
     pub hash: u64,
+    /// Hash of the pawns alone, for the evaluation correction table.
+    pub pawn_hash: u64,
     /// Hashes of positions before each move. Used for repetition detection.
     pub history: Vec<u64>,
 }
@@ -63,6 +65,7 @@ impl Position {
             halfmove: 0,
             fullmove: 1,
             hash: 0,
+            pawn_hash: 0,
             history: Vec::with_capacity(256),
         }
     }
@@ -139,6 +142,9 @@ impl Position {
         self.occ[ci] |= bit;
         self.board[sq as usize] = (ci * 6 + ki + 1) as u8;
         self.hash ^= zobrist().piece[ci][ki][sq as usize];
+        if kind == PieceType::Pawn {
+            self.pawn_hash ^= zobrist().piece[ci][ki][sq as usize];
+        }
     }
 
     fn remove_piece(&mut self, color: Color, kind: PieceType, sq: u8) {
@@ -149,6 +155,9 @@ impl Position {
         self.occ[ci] &= !bit;
         self.board[sq as usize] = 0;
         self.hash ^= zobrist().piece[ci][ki][sq as usize];
+        if kind == PieceType::Pawn {
+            self.pawn_hash ^= zobrist().piece[ci][ki][sq as usize];
+        }
     }
 
     pub fn recompute_hash(&mut self) {
